@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { EffectConfig, Preset, MediaState } from '../types';
 import { PRESETS } from '../constants';
@@ -97,10 +97,14 @@ const CustomColorPicker = ({
 
     // Position logic
     const [pos, setPos] = useState({ top: -9999, left: -9999 }); // Init offscreen
-    useLayoutEffect(() => {
+    
+    const updatePosition = useCallback(() => {
         if (triggerRef.current && pickerRef.current) {
             const triggerRect = triggerRef.current.getBoundingClientRect();
+            // Get actual dimensions from the element
             const pickerRect = pickerRef.current.getBoundingClientRect();
+            const pickerWidth = pickerRect.width || 256; // Fallback to w-64 = 256px
+            const pickerHeight = pickerRect.height || 325; // Fallback height
             
             const gap = 8;
             const viewportW = window.innerWidth;
@@ -112,30 +116,54 @@ const CustomColorPicker = ({
 
             // 1. Horizontal Logic
             // If it overflows right, try placing it to the left of the trigger
-            if (left + pickerRect.width > viewportW - gap) {
-                left = triggerRect.left - pickerRect.width - gap;
+            if (left + pickerWidth > viewportW - gap) {
+                left = triggerRect.left - pickerWidth - gap;
             }
 
-            // If it still overflows (left < gap) or logic above failed (e.g. mobile), clamp to screen bounds
+            // Clamp to screen bounds - ensure it never overflows horizontally
             if (left < gap) {
                 left = gap;
-            } else if (left + pickerRect.width > viewportW - gap) {
-                left = viewportW - pickerRect.width - gap;
+            }
+            if (left + pickerWidth > viewportW - gap) {
+                left = Math.max(gap, viewportW - pickerWidth - gap);
             }
 
             // 2. Vertical Logic
             // If it overflows bottom, shift it up
-            if (top + pickerRect.height > viewportH - gap) {
-                top = viewportH - pickerRect.height - gap;
+            if (top + pickerHeight > viewportH - gap) {
+                top = viewportH - pickerHeight - gap;
             }
-            // If it overflows top (after shift or initially), clamp to top
+            // If it overflows top, clamp to top
             if (top < gap) {
                 top = gap;
+            }
+            // Final check: ensure bottom doesn't overflow
+            if (top + pickerHeight > viewportH - gap) {
+                top = Math.max(gap, viewportH - pickerHeight - gap);
             }
 
             setPos({ top, left });
         }
     }, []);
+
+    useLayoutEffect(() => {
+        // Use requestAnimationFrame to ensure DOM is fully rendered
+        const rafId = requestAnimationFrame(() => {
+            updatePosition();
+            // Update again after a short delay to ensure accurate measurements
+            setTimeout(updatePosition, 0);
+        });
+        
+        // Update position on scroll and resize
+        window.addEventListener('scroll', updatePosition, true);
+        window.addEventListener('resize', updatePosition);
+        
+        return () => {
+            cancelAnimationFrame(rafId);
+            window.removeEventListener('scroll', updatePosition, true);
+            window.removeEventListener('resize', updatePosition);
+        };
+    }, [updatePosition]);
 
     const updateColor = (newHsv: { h: number, s: number, v: number }) => {
         setHsv(newHsv);
@@ -194,13 +222,13 @@ const CustomColorPicker = ({
     return createPortal(
         <div 
             ref={pickerRef}
-            className="fixed z-[9999] bg-black border border-gray-800 shadow-2xl p-4 w-64 rounded-none flex flex-col gap-4 font-mono text-xs"
-            style={{ top: pos.top, left: pos.left, visibility: pos.top === -9999 ? 'hidden' : 'visible' }}
+            className="fixed z-[9999] bg-black border border-white/10 shadow-2xl p-4 w-64 rounded-none flex flex-col gap-4 font-mono text-xs"
+            style={{ top: pos.top, left: pos.left, visibility: pos.top === -9999 ? 'hidden' : 'visible', borderWidth: '0.5px' }}
         >
             {/* Saturation Box */}
             <div 
                 ref={satRef}
-                className="w-full h-40 relative cursor-crosshair rounded-none overflow-hidden border border-gray-800"
+                className="w-full h-40 relative cursor-crosshair rounded-none overflow-hidden"
                 style={{ backgroundColor: hueColor }}
                 onMouseDown={(e) => { setIsDraggingSat(true); handleSatMove(e.nativeEvent); }}
             >
@@ -214,7 +242,7 @@ const CustomColorPicker = ({
 
             {/* Controls Row */}
             <div className="flex gap-3 items-center">
-                <div className="w-8 h-8 rounded-none border border-gray-800 flex-shrink-0" style={{ backgroundColor: value }} />
+                <div className="w-6 h-6 rounded-none flex-shrink-0" style={{ backgroundColor: value, borderWidth: '0.5px', borderColor: 'rgba(0, 0, 0, 0)', borderStyle: 'solid', borderImage: 'none' }} />
                 
                 {/* Hue Slider */}
                 <div 
@@ -244,9 +272,10 @@ const CustomColorPicker = ({
                                 const newRgb = { ...rgb, [c]: val };
                                 onChange(rgbToHex(newRgb.r, newRgb.g, newRgb.b));
                             }}
-                            className="w-14 bg-black border border-gray-800 rounded-none px-1 py-1.5 text-[10px] text-white text-center font-mono focus:outline-none focus:border-white focus:bg-white/5 transition-colors"
+                            className="w-14 bg-black border rounded-none px-1 py-1.5 text-[12px] text-white text-center font-mono focus:outline-none focus:border-white focus:bg-white/5 transition-colors"
+                            style={{ borderWidth: '0.5px', borderColor: 'rgba(255, 255, 255, 0.1)' }}
                         />
-                        <span className="text-[9px] text-gray-500 uppercase font-bold tracking-wider">{c}</span>
+                        <span className="text-[12px] text-white/50 uppercase font-normal tracking-wider">{c}</span>
                     </div>
                 ))}
             </div>
@@ -304,7 +333,7 @@ const ColorInput = ({ value, onChange, disabled }: {
             )}
 
             <div className="flex items-center gap-0.5 group cursor-text" onClick={() => inputRef.current?.focus()}>
-                <span className="text-[10px] text-gray-700 font-mono group-hover:text-gray-500 transition-colors mt-[1px]">#</span>
+                <span className="text-[10px] text-white/50 font-mono group-hover:text-white/50 transition-colors mt-[1px]">#</span>
                 <input 
                     ref={inputRef}
                     type="text"
@@ -313,7 +342,7 @@ const ColorInput = ({ value, onChange, disabled }: {
                     onBlur={commit}
                     onKeyDown={handleKeyDown}
                     disabled={disabled}
-                    className="w-14 bg-transparent text-[10px] font-mono text-left tracking-wider text-gray-500 hover:text-white focus:text-white focus:outline-none transition-colors rounded-none p-0 m-0 border-none uppercase selection:bg-white selection:text-black"
+                    className="w-11 bg-transparent text-[10px] font-mono text-left tracking-wider text-white/50 hover:text-white focus:text-white focus:outline-none transition-colors rounded-none p-0 m-0 border-none uppercase selection:bg-white selection:text-black"
                     spellCheck={false}
                 />
             </div>
@@ -330,7 +359,7 @@ const ColorInput = ({ value, onChange, disabled }: {
                         boxShadow: 'inset 0 0 0 1px rgba(255, 255, 255, 0.15)' 
                     }}
                  />
-                 <div className="absolute -inset-1 border border-white/0 group-hover/color:border-white/30 transition-all duration-200" />
+                 <div className="absolute -inset-1 transition-all duration-200" />
             </div>
         </div>
     )
@@ -460,11 +489,11 @@ const ControlPanel: React.FC<ControlPanelProps> = ({ config, onChange, onMediaCh
   };
 
   const sectionTitleClass = "flex items-center gap-2 text-[10px] uppercase text-white font-normal mb-4 select-none tracking-wide";
-  const labelClass = "text-[10px] text-gray-400 uppercase tracking-wide mb-1 block font-mono";
+  const labelClass = "text-[10px] text-white/50 uppercase tracking-wide mb-1 block font-mono";
   const inputContainerClass = "group relative";
-  const valueDisplayClass = "w-12 bg-transparent text-[10px] font-mono text-right tracking-wide py-1 text-gray-500 hover:text-white focus:text-white focus:outline-none transition-colors duration-200 rounded-none cursor-text p-0 m-0 border-none";
+  const valueDisplayClass = "w-12 bg-transparent text-[10px] font-mono text-right tracking-wide py-1 text-white/50 hover:text-white focus:text-white focus:outline-none transition-colors duration-200 rounded-none cursor-text p-0 m-0 border-none";
   const rowClass = "flex items-center justify-between h-7"; 
-  const rowLabelClass = "text-[10px] text-gray-400 uppercase tracking-wide font-mono select-none";
+  const rowLabelClass = "text-[10px] text-white/50 uppercase tracking-wide font-mono select-none";
 
   return (
     <div className="h-full bg-black border-r border-white/10 flex flex-col overflow-hidden text-sm font-sans selection:bg-white selection:text-black tracking-wide">
@@ -500,11 +529,11 @@ const ControlPanel: React.FC<ControlPanelProps> = ({ config, onChange, onMediaCh
                 className="w-full h-24 border border-dashed border-gray-800 hover:border-white hover:bg-white/5 transition-all duration-300 cursor-pointer flex flex-col items-center justify-center gap-3 group relative overflow-hidden rounded-none"
              >
                 <div className="absolute inset-0 bg-gradient-to-br from-transparent to-white/5 opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="flex gap-4 text-gray-600 group-hover:text-white transition-colors">
-                    <ImageIcon weight="fill" className="w-5 h-5" />
-                    <VideoCamera weight="fill" className="w-5 h-5" />
+                <div className="flex gap-4 text-white/50 group-hover:text-white transition-colors">
+                    <ImageIcon weight="fill" className="w-5 h-5 text-white/50 group-hover:text-white transition-colors" />
+                    <VideoCamera weight="fill" className="w-5 h-5 text-white/50 group-hover:text-white transition-colors" />
                 </div>
-                <span className="text-[10px] uppercase tracking-widest text-gray-500 group-hover:text-gray-300">Select Media File</span>
+                <span className="text-[10px] uppercase tracking-widest text-white/50 group-hover:text-white transition-colors">Select Media File</span>
              </div>
              <input 
                 ref={fileInputRef}
@@ -524,10 +553,10 @@ const ControlPanel: React.FC<ControlPanelProps> = ({ config, onChange, onMediaCh
               <button
                 key={preset.name}
                 onClick={() => applyPreset(preset)}
-                className="text-left px-4 py-3 bg-black text-[10px] uppercase tracking-wider text-gray-400 hover:text-white hover:bg-white/5 transition-all flex items-center justify-between group rounded-none"
+                className="text-left px-4 py-3 bg-black text-[10px] uppercase tracking-wider text-white/50 hover:text-white hover:bg-white/5 transition-all flex items-center justify-between group rounded-none"
               >
                 <span>{preset.name}</span>
-                <ArrowRight weight="bold" className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-all duration-300 transform -translate-x-2 group-hover:translate-x-0" />
+                <ArrowRight weight="bold" className="w-4 h-4 text-white/50 opacity-0 group-hover:opacity-100 group-hover:text-white transition-all duration-300 transform -translate-x-2 group-hover:translate-x-0" />
               </button>
             ))}
           </div>
@@ -585,7 +614,7 @@ const ControlPanel: React.FC<ControlPanelProps> = ({ config, onChange, onMediaCh
                         className={`py-2 text-[10px] uppercase tracking-widest transition-all duration-300 rounded-none ${
                             config.shape === s 
                             ? 'bg-white text-black font-bold' 
-                            : 'bg-black text-gray-500 hover:text-white'
+                            : 'bg-black text-white/50 hover:text-white'
                         }`}
                     >
                         {s}
@@ -690,13 +719,13 @@ const ControlPanel: React.FC<ControlPanelProps> = ({ config, onChange, onMediaCh
                  <div className="flex gap-2">
                     <button 
                         onClick={() => handleChange('colorMode', 'mono')}
-                        className={`text-[10px] uppercase px-2 py-0.5 border tracking-widest transition-colors rounded-none ${config.colorMode === 'mono' ? 'border-white text-white' : 'border-transparent text-gray-600 hover:text-gray-400'}`}
+                        className={`text-[10px] uppercase px-2 py-0.5 border tracking-widest transition-colors rounded-none ${config.colorMode === 'mono' ? 'border-white text-white' : 'border-transparent text-white/50 hover:text-white'}`}
                     >
                         Mono
                     </button>
                     <button 
                         onClick={() => handleChange('colorMode', 'original')}
-                        className={`text-[10px] uppercase px-2 py-0.5 border tracking-widest transition-colors rounded-none ${config.colorMode === 'original' ? 'border-white text-white' : 'border-transparent text-gray-600 hover:text-gray-400'}`}
+                        className={`text-[10px] uppercase px-2 py-0.5 border tracking-widest transition-colors rounded-none ${config.colorMode === 'original' ? 'border-white text-white' : 'border-transparent text-white/50 hover:text-white'}`}
                     >
                         Color
                     </button>
@@ -755,7 +784,7 @@ const ControlPanel: React.FC<ControlPanelProps> = ({ config, onChange, onMediaCh
             onClick={() => {
                 onChange(PRESETS[0].config);
             }}
-            className="w-full py-3 border border-gray-800 hover:border-white hover:bg-white hover:text-black text-[10px] uppercase tracking-widest text-gray-400 transition-all duration-300 flex items-center justify-center gap-2 rounded-none"
+            className="w-full py-3 border border-gray-800 hover:border-white hover:bg-white hover:text-black text-[10px] uppercase tracking-widest text-white/50 transition-all duration-300 flex items-center justify-center gap-2 rounded-none"
           >
              Reset System
           </button>
