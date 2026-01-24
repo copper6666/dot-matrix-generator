@@ -1,0 +1,5 @@
+{
+  "name": "Dot Matrix Generator",
+  "description": "Convert images and videos into real-time halftone and dot matrix visualizations.",
+  "requestFramePermissions": []
+}
