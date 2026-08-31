@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { EffectConfig, Preset, MediaState } from '../types';
-import { PRESETS } from '../constants';
-import { Image as ImageIcon, VideoCamera, ArrowRight } from '@phosphor-icons/react';
+import { EffectConfig, Preset, MediaState } from '../src/types';
+import { PRESETS } from '../src/constants';
+import { Image as ImageIcon, VideoCamera, ArrowRight, MagicWand } from '@phosphor-icons/react';
 import logoImage from '@/services/logo.png';
 
 interface ControlPanelProps {
@@ -509,7 +509,7 @@ const ControlPanel: React.FC<ControlPanelProps> = ({ config, onChange, onMediaCh
               e.currentTarget.style.display = 'none';
             }}
           />
-          <h1 className="text-3xl font-display font-[800] text-white tracking-wide leading-none flex gap-2">DOT<span className="text-white/50">MATRIX</span></h1>
+          <h1 className="text-3xl font-display font-[800] text-white tracking-wide leading-none flex gap-[8px]">DOT<span className="text-white/50">MATRIX</span></h1>
         </div>
         <p className="text-[10px] uppercase tracking-[0.2em] leading-relaxed text-white/50">
             Visual Synthesis Engine<br />

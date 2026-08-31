@@ -9,11 +9,13 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "react": "^19.2.3",
     "@google/genai": "^1.38.0",
-    "lucide-react": "^0.562.0",
     "@phosphor-icons/react": "2.1.0",
-    "react-dom": "^19.2.3"
+    "firebase": "^10.13.0",
+    "lucide-react": "^0.562.0",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "react-router-dom": "^7.13.0"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",

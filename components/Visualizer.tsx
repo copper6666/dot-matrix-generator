@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState, useImperativeHandle, forwardRef } from 'react';
-import { EffectConfig, MediaState, VisualizerHandle } from '../types';
+import { EffectConfig, MediaState, VisualizerHandle } from '../src/types';
 
 interface VisualizerProps {
   config: EffectConfig;

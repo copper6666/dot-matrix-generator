@@ -1,0 +1,14 @@
+{
+	"folders": [
+		{
+			"path": "../utils"
+		},
+		{
+			"path": "."
+		},
+		{
+			"path": "../services"
+		}
+	],
+	"settings": {}
+}
